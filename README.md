@@ -46,10 +46,21 @@ macOS 自动安装更新需要有效的 Apple 代码签名。若 GitHub 仓库�
 
 ## 打包和发布在线更新
 
-源码仓库 `Yen-nee/desktop-pet` 为私有仓库，公开安装包及更新文件位于 [Yen-nee/desktop-pet-releases](https://github.com/Yen-nee/desktop-pet-releases/releases/latest)。朋友下载并安装公开发布版即可检查更新，无需 GitHub 账号或 Token。
+[公开发布页 · Releases](https://github.com/Yen-nee/desktop-pet/releases/latest)。朋友下载并安装发布版即可检查更新，无需 GitHub 账号或 Token。Windows 使用 `.exe` 安装程序，macOS 使用 `.dmg` 安装程序。
 
-首次配置时，在 GitHub 创建一个仅授权 `desktop-pet-releases` 仓库、`Contents: Read and write` 权限的 fine-grained personal access token，并在私有源码仓库 Settings → Secrets and variables → Actions 中保存为 `PUBLIC_RELEASE_TOKEN`。此凭据仅由发布工作流使用。GitHub Actions 在推送 `v0.2.0` 等对应 `package.json` 版本的标签时，构建 Windows x64 NSIS 安装程序和 macOS Universal DMG/ZIP，并在全部构建成功后发布安装程序与更新元数据。后续升级时修改 `package.json` 及 `package-lock.json` 中的版本，提交并推送对应的新标签。下载安装首个发布版后才能接收后续在线更新。
+GitHub Actions 在推送 `v0.2.0` 等对应 `package.json` 版本的标签时，构建 Windows x64 NSIS 安装程序和 macOS Universal DMG/ZIP，并在全部构建成功后发布安装程序与更新元数据。后续升级时修改 `package.json` 及 `package-lock.json` 中的版本，提交并推送对应的新标签。下载安装首个发布版后才能接收后续在线更新。
 
 macOS 自动更新需要有效的 Apple Developer ID Application 签名及公证。在 GitHub Actions Secrets 中设置 `MAC_CSC_LINK`、`MAC_CSC_KEY_PASSWORD`、`APPLE_ID`、`APPLE_APP_SPECIFIC_PASSWORD` 和 `APPLE_TEAM_ID`。Windows 签名可配置 `WIN_CSC_LINK` 和 `WIN_CSC_KEY_PASSWORD`。本地已有 GitHub 仓库地址时可执行 `npm run dist` 构建安装包。开发版菜单会提示在线更新需要安装发布版。
 
 macOS 签名凭据需由仓库维护者配置，签名及公证完成后即可通过发布版验证自动安装。
+
+## 同人作品及权利声明
+
+- 本项目为粉丝个人兴趣制作，免费供个人使用，没有商业销售、广告、订阅或其他收费安排。
+- 本项目与葛葉（Kuzuha）、NIJISANJI（にじさんじ）及 ANYCOLOR Inc. 无官方关联，也未获得其赞助或背书。
+- 葛葉角色、相关官方设计、名称及其他第三方知识产权归各自权利人所有。本作品不授予任何官方角色或第三方素材的额外授权。
+- 本项目遵循 [ANYCOLOR 二次创作指南](https://event.nijisanji.app/guidelines/)。请尊重原作者和粉丝社群，勿冒充官方作品或将本桌宠用于商业销售、收费分发。
+- 本仓库未提供通用开源许可。软件使用的第三方开源组件仍适用各自的许可，各权利人的权利均予以保留。
+- 如有权利问题，可通过本仓库的 Issues 联系维护者，以便核查和处理。
+
+This is a free, unofficial, non-commercial, independently created fan desktop companion. It is not affiliated with, sponsored by or endorsed by Kuzuha, NIJISANJI or ANYCOLOR Inc. Character and third-party intellectual property rights belong to their respective owners. See the [official derivative creation guidelines](https://event.nijisanji.app/guidelines/en/).

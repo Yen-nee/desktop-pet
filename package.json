@@ -33,7 +33,7 @@
     "publish": {
       "provider": "github",
       "owner": "Yen-nee",
-      "repo": "desktop-pet-releases",
+      "repo": "desktop-pet",
       "releaseType": "draft"
     },
     "mac": {

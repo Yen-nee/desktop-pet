@@ -3,19 +3,17 @@ on:
   push:
     tags: ['v*']
 permissions:
-  contents: read
-env:
-  PUBLIC_RELEASE_REPO: Yen-nee/desktop-pet-releases
+  contents: write
 jobs:
   prepare:
     runs-on: ubuntu-latest
     steps:
       - name: Create draft release
         run: |
-          gh release view "$GITHUB_REF_NAME" --repo "$PUBLIC_RELEASE_REPO" >/dev/null 2>&1 ||
-          gh release create "$GITHUB_REF_NAME" --repo "$PUBLIC_RELEASE_REPO" --target main --draft --title "$GITHUB_REF_NAME" --notes "免费非官方葛葉同人桌宠。详情及使用说明请见发布仓库 README。"
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "$GITHUB_REF_NAME" --notes "免费非官方葛葉同人桌宠。详情及使用说明请见发布仓库 README。"
         env:
-          GH_TOKEN: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
   build:
     needs: prepare
     strategy:
@@ -45,7 +43,7 @@ jobs:
       - name: Package and upload release
         run: npx electron-builder ${{ matrix.args }} --publish always
         env:
-          GH_TOKEN: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_LINK: ${{ secrets[matrix.signing_link] }}
           CSC_KEY_PASSWORD: ${{ secrets[matrix.signing_password] }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -56,6 +54,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Publish release with update manifests
-        run: gh release edit "$GITHUB_REF_NAME" --repo "$PUBLIC_RELEASE_REPO" --draft=false
+        run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false
         env:
-          GH_TOKEN: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
