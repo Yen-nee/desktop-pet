@@ -1,6 +1,6 @@
 # Kuzuha Desktop Pet
 
-个人使用的葛葉同人桌宠，2.5 头身 Chibi，四套换装，静音运行。
+个人制作的非官方、非商业葛葉同人桌宠，2.5 头身 Chibi，四套换装，静音运行。角色相关权利归相应权利人所有。本项目与葛葉、NIJISANJI 或 ANYCOLOR 无官方关联。发布和使用时请遵守 [ANYCOLOR 二次创作指南](https://event.nijisanji.app/guidelines/)。
 
 ## 在 Mac 上测试
 
@@ -24,7 +24,32 @@ npm start
 ## 后续开发
 
 - 更多逐帧动作和窗口边缘互动。
-- 开播提醒、前台游戏应用状态识别和多屏适配测试。
-- GitHub Actions 构建 Windows 安装包及签名程序自动更新，在线素材版本同步。
+- 前台游戏应用状态识别和多屏适配测试。
+- 在线素材版本同步。
+
+## 发布和在线更新
+
+在线更新从 [GitHub Releases](https://github.com/Yen-nee/desktop-pet/releases) 读取正式版本。安装发布版后，每隔 30 天自动检查一次并提醒新版本。通过托盘菜单「立即检查更新」下载，再选择「安装更新并重启」。
+
+发布时先更新 `package.json` 和 `package-lock.json` 中的版本号，提交后推送匹配的 `v` 开头版本标签。GitHub Actions 构建 Windows 安装包和 macOS 安装包，并在构建全部成功后发布安装包及更新清单。
+
+macOS 自动安装更新需要有效的 Apple 代码签名。若 GitHub 仓库是私有仓库，运行已安装应用时需要提供有仓库读取权限的 `GH_TOKEN` 环境变量。凭证应保存在本地或 CI 密钥配置中。
 
 原型采用 Electron（JavaScript）以便在现有 Mac 环境直接验证，并为 Windows 共用行为与动画代码。尚未进行 Windows 真机测试。
+
+## v0.2.0 新功能
+
+- 待机、走路、睡觉、打游戏和拖动动作切换时，先载入新动画再进行 120–220 毫秒淡入淡出过渡。系统启用减少动态效果时跳过淡入淡出。
+- YouTube 开播提醒默认开启，每两分钟检查一次葛葉官方频道的直播列表。检测到新的直播 ID 后发出静音系统通知及桌宠文字气泡，点击通知或者右键菜单中的直播标题可打开直播。同一场直播跨重启只提醒一次。预约和已结束的直播不会触发提醒。网络异常时会自动重试。
+- 如果 YouTube 公共页面访问受限，可在启动环境设置 `KUZUHA_YOUTUBE_API_KEY`，改用官方 YouTube Data API；此模式每 16 分钟检查一次以控制默认配额。需先在 Google Cloud 启用 YouTube Data API v3。系统通知还需在操作系统允许桌宠显示通知。
+- 发布版每隔 30 天检查 GitHub Releases 并提醒新版本。右键菜单可关闭每月检查，需要手动检查才能下载，并手动选择安装重启。应用发布版包含最新版素材，开发版继续支持本地素材热更新。
+
+## 打包和发布在线更新
+
+源码仓库 `Yen-nee/desktop-pet` 为私有仓库，公开安装包及更新文件位于 [Yen-nee/desktop-pet-releases](https://github.com/Yen-nee/desktop-pet-releases/releases/latest)。朋友下载并安装公开发布版即可检查更新，无需 GitHub 账号或 Token。
+
+首次配置时，在 GitHub 创建一个仅授权 `desktop-pet-releases` 仓库、`Contents: Read and write` 权限的 fine-grained personal access token，并在私有源码仓库 Settings → Secrets and variables → Actions 中保存为 `PUBLIC_RELEASE_TOKEN`。此凭据仅由发布工作流使用。GitHub Actions 在推送 `v0.2.0` 等对应 `package.json` 版本的标签时，构建 Windows x64 NSIS 安装程序和 macOS Universal DMG/ZIP，并在全部构建成功后发布安装程序与更新元数据。后续升级时修改 `package.json` 及 `package-lock.json` 中的版本，提交并推送对应的新标签。下载安装首个发布版后才能接收后续在线更新。
+
+macOS 自动更新需要有效的 Apple Developer ID Application 签名及公证。在 GitHub Actions Secrets 中设置 `MAC_CSC_LINK`、`MAC_CSC_KEY_PASSWORD`、`APPLE_ID`、`APPLE_APP_SPECIFIC_PASSWORD` 和 `APPLE_TEAM_ID`。Windows 签名可配置 `WIN_CSC_LINK` 和 `WIN_CSC_KEY_PASSWORD`。本地已有 GitHub 仓库地址时可执行 `npm run dist` 构建安装包。开发版菜单会提示在线更新需要安装发布版。
+
+macOS 签名凭据需由仓库维护者配置，签名及公证完成后即可通过发布版验证自动安装。

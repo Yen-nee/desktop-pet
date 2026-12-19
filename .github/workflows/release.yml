@@ -1,0 +1,61 @@
+name: Build desktop release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+env:
+  PUBLIC_RELEASE_REPO: Yen-nee/desktop-pet-releases
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create draft release
+        run: |
+          gh release view "$GITHUB_REF_NAME" --repo "$PUBLIC_RELEASE_REPO" >/dev/null 2>&1 ||
+          gh release create "$GITHUB_REF_NAME" --repo "$PUBLIC_RELEASE_REPO" --target main --draft --title "$GITHUB_REF_NAME" --notes "免费非官方葛葉同人桌宠。详情及使用说明请见发布仓库 README。"
+        env:
+          GH_TOKEN: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
+  build:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: --win --x64
+            signing_link: WIN_CSC_LINK
+            signing_password: WIN_CSC_KEY_PASSWORD
+          - os: macos-14
+            args: --mac --universal
+            signing_link: MAC_CSC_LINK
+            signing_password: MAC_CSC_KEY_PASSWORD
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Verify release version
+        shell: bash
+        run: node -e 'if (process.env.GITHUB_REF_NAME !== "v" + require("./package.json").version) process.exit(1)'
+      - name: Package and upload release
+        run: npx electron-builder ${{ matrix.args }} --publish always
+        env:
+          GH_TOKEN: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
+          CSC_LINK: ${{ secrets[matrix.signing_link] }}
+          CSC_KEY_PASSWORD: ${{ secrets[matrix.signing_password] }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish release with update manifests
+        run: gh release edit "$GITHUB_REF_NAME" --repo "$PUBLIC_RELEASE_REPO" --draft=false
+        env:
+          GH_TOKEN: ${{ secrets.PUBLIC_RELEASE_TOKEN }}

@@ -1,12 +1,13 @@
 {
   "name": "kuzuha-desktop-pet",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Personal cross-platform chibi desktop companion",
+  "description": "Unofficial non-commercial Kuzuha fan desktop companion",
   "main": "src/main.cjs",
   "scripts": {
     "start": "electron .",
-    "check": "node --check src/main.cjs && node --check src/preload.cjs && node --check src/pet.js"
+    "check": "node --check src/main.cjs && node --check src/preload.cjs && node --check src/pet.js && node --check src/youtube.cjs && node --check src/updates.cjs",
+    "dist": "electron-builder --publish never"
   },
   "devDependencies": {
     "electron": "45.8.2",
@@ -14,5 +15,47 @@
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
+  },
+  "build": {
+    "appId": "com.kuzuha.desktoppet",
+    "productName": "Kuzuha Desktop Pet",
+    "files": [
+      "src/**/*",
+      "assets/**/*",
+      "!assets/*-atlas.png",
+      "!assets/design-reference.png",
+      "package.json",
+      "README.md"
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "Yen-nee",
+      "repo": "desktop-pet-releases",
+      "releaseType": "draft"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.entertainment"
+    },
+    "win": {
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Yen-nee/desktop-pet.git"
   }
 }

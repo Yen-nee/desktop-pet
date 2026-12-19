@@ -2,28 +2,81 @@ const sprite = document.getElementById('sprite');
 const wrap = document.getElementById('spriteWrap');
 const bubble = document.getElementById('bubble');
 let direction = 1, pointer = null, moved = false, bubbleTimer;
-let skin, motion = 'idle', currentURL;
+let skin, motion = 'idle', currentURL, request = 0, previousFrame;
+const images = new Map();
 
-function updateSprite() {
+function preload(url) {
+  if (!images.has(url)) {
+    const image = new Image();
+    image.src = url;
+    images.set(url, image.decode().then(() => image).catch(error => {
+      images.delete(url);
+      throw error;
+    }));
+  }
+  return images.get(url);
+}
+
+function clearTransition() {
+  previousFrame?.remove();
+  previousFrame = null;
+  sprite.getAnimations().forEach(animation => animation.cancel());
+}
+
+function applyMotionClass(animated) {
+  wrap.className = motion;
+  wrap.classList.toggle('image-motion', animated);
+}
+
+async function updateSprite() {
   if (!skin) return;
   const animation = skin.animations[motion];
   const url = animation || skin.url;
-  wrap.classList.toggle('image-motion', Boolean(animation));
-  if (url === currentURL) return;
+  const nextRequest = ++request;
+  if (url === currentURL) {
+    applyMotionClass(Boolean(animation));
+    return;
+  }
+  // The old frame stays visible while the new animation loads and decodes.
+  try { await preload(url); } catch (error) { console.warn('Sprite:', error); return; }
+  if (nextRequest !== request) return;
+  clearTransition();
+  const canTransition = currentURL && sprite.complete && sprite.naturalWidth && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let frame;
+  if (canTransition) {
+    frame = document.createElement('canvas');
+    frame.width = sprite.naturalWidth;
+    frame.height = sprite.naturalHeight;
+    frame.getContext('2d').drawImage(sprite, 0, 0);
+    frame.className = 'previous-frame';
+    frame.style.height = sprite.style.height;
+    frame.style.setProperty('--direction', sprite.style.getPropertyValue('--direction'));
+    wrap.insertBefore(frame, sprite);
+    previousFrame = frame;
+  }
   currentURL = url;
   sprite.src = url;
+  applyMotionClass(Boolean(animation));
+  if (frame) {
+    const duration = motion === 'drag' || motion === 'react' ? 120 : 220;
+    sprite.animate([{ opacity: 0 }, { opacity: 1 }], { duration, easing: 'ease-out' });
+    const fade = frame.animate([{ opacity: 1 }, { opacity: 0 }], { duration, easing: 'ease-out' });
+    fade.onfinish = () => { frame.remove(); if (previousFrame === frame) previousFrame = null; };
+  }
 }
 
 window.pet.onSkin(({ url, animations = {}, size }) => {
+  const urls = [url, ...Object.values(animations)];
+  for (const cached of images.keys()) if (!urls.includes(cached)) images.delete(cached);
   skin = { url, animations };
   sprite.style.height = `${size}px`;
   document.documentElement.style.setProperty('--pet-height', `${size}px`);
+  for (const source of urls) preload(source).catch(() => {});
   updateSprite();
 });
 window.pet.onMotion(({ state, direction: nextDirection }) => {
   motion = state;
   direction = nextDirection;
-  wrap.className = state;
   sprite.style.setProperty('--direction', direction);
   updateSprite();
 });

@@ -1,21 +1,29 @@
-const { app, BrowserWindow, Tray, Menu, nativeImage, screen, ipcMain, powerMonitor } = require('electron');
+const { app, BrowserWindow, Tray, Menu, nativeImage, screen, ipcMain, powerMonitor, Notification, shell, net } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { CHANNEL_URL, CHECK_INTERVAL, API_CHECK_INTERVAL, liveStreams, validId } = require('./youtube.cjs');
+const { createUpdates } = require('./updates.cjs');
 
 const assets = path.join(__dirname, '..', 'assets');
-const defaults = { skin: 'a', mode: 'edge', language: 'both', size: 180, bubbles: true };
+const defaults = { skin: 'a', mode: 'edge', language: 'both', size: 180, bubbles: true, liveReminders: true, autoUpdates: true, lastUpdateCheck: 0, notifiedStreams: [] };
 let settings = { ...defaults };
 let pet, tray, manifest, timer, pollTimer, settingsFile, assetKey;
 let dragging = false, dragOffset = null, direction = -1, walking = false;
 let nextAction = Infinity, walkUntil = 0, manualWalkUntil = 0, lastPhrase = 0, asleep = false, shown = true;
 let ignore = false, menuOpen = false, hitArea, motionHitAreas = {}, currentMotion = 'idle';
 let timedActivity = null, activityUntil = 0, nextGamingAt = Infinity;
+let liveTimer, liveChecking = false, liveStatus = '等待检查', activeStreams = [];
+let updates, updateStatus = '等待检查', updateReady = false;
+const notifications = new Set();
 
 function loadSettings() {
   settingsFile = path.join(app.getPath('userData'), 'settings.json');
   try { settings = { ...defaults, ...JSON.parse(fs.readFileSync(settingsFile, 'utf8')) }; } catch {}
   delete settings.passthrough;
+  settings.notifiedStreams = Array.isArray(settings.notifiedStreams) ? settings.notifiedStreams.filter(validId).slice(-50) : [];
+  for (const key of ['liveReminders', 'autoUpdates']) if (typeof settings[key] !== 'boolean') settings[key] = defaults[key];
+  if (!Number.isFinite(settings.lastUpdateCheck) || settings.lastUpdateCheck < 0 || settings.lastUpdateCheck > Date.now()) settings.lastUpdateCheck = 0;
   if (!['edge', 'free', 'fixed'].includes(settings.mode)) settings.mode = defaults.mode;
   if (![120, 150, 180, 220, 260].includes(settings.size)) settings.size = defaults.size;
   if (!['ja', 'zh', 'both'].includes(settings.language)) settings.language = defaults.language;
@@ -129,6 +137,8 @@ function change(key, value) {
     if (value === 'edge') fitToScreen(true);
   }
   saveSettings(); refreshMenu();
+  if (key === 'liveReminders') scheduleLiveChecks();
+  if (key === 'autoUpdates') updates?.setEnabled();
 }
 function radio(key, value, label) { return { label, type: 'radio', checked: settings[key] === value, click: () => change(key, value) }; }
 function stopActivity() {
@@ -153,9 +163,52 @@ function startWalk(manual = false) {
   direction = Math.random() > 0.5 ? 1 : -1;
   setMotion('walk');
 }
+function notify(title, body, click) {
+  if (!Notification.isSupported()) return;
+  const notification = new Notification({ title, body, silent: true });
+  notifications.add(notification);
+  notification.once('close', () => notifications.delete(notification));
+  notification.once('click', () => { notifications.delete(notification); click?.(); });
+  notification.show();
+}
+function openStream(id) { if (validId(id)) shell.openExternal(`https://www.youtube.com/watch?v=${id}`); }
+async function checkLive() {
+  if (liveChecking) return;
+  liveChecking = true;
+  liveStatus = '正在检查…';
+  refreshMenu();
+  try {
+    activeStreams = await liveStreams(net.fetch, process.env.KUZUHA_YOUTUBE_API_KEY);
+    liveStatus = activeStreams.length ? '直播中 · LIVE' : '目前未开播';
+    if (!settings.liveReminders) return;
+    for (const stream of activeStreams) {
+      if (settings.notifiedStreams.includes(stream.id)) continue;
+      settings.notifiedStreams = [...settings.notifiedStreams, stream.id].slice(-50);
+      saveSettings();
+      notify('葛葉开播啦！', stream.title, () => openStream(stream.id));
+      if (settings.bubbles) {
+        const line = { ja: '配信始まったぞ！', zh: '开播啦！' };
+        send('phrase', settings.language === 'both' ? `${line.ja}\n${line.zh}` : line[settings.language]);
+        lastPhrase = Date.now();
+      }
+    }
+  } catch (error) {
+    console.warn('YouTube:', error.message);
+    liveStatus = '暂时无法检查，稍后重试';
+  } finally {
+    liveChecking = false;
+    refreshMenu();
+  }
+}
+function scheduleLiveChecks() {
+  clearInterval(liveTimer);
+  if (!settings.liveReminders) return;
+  checkLive();
+  liveTimer = setInterval(checkLive, process.env.KUZUHA_YOUTUBE_API_KEY ? API_CHECK_INTERVAL : CHECK_INTERVAL);
+}
 function menuTemplate() {
   return [
-    { label: '葛葉 · Kuzuha', enabled: false },
+    { label: '葛葉 · Kuzuha（非官方同人）', enabled: false },
     { type: 'separator' },
     { label: 'Outfit / 服装', submenu: manifest.skins.map(s => radio('skin', s.id, `${s.name} · ${s.zh}`)) },
     { label: 'Movement / 活动模式', submenu: [radio('mode', 'free', '自由活动 · Roam'), radio('mode', 'edge', '屏幕底部 · Edge'), radio('mode', 'fixed', '固定位置 · Stay')] },
@@ -167,6 +220,20 @@ function menuTemplate() {
     { label: 'Walk now / 立即走动', enabled: settings.mode !== 'fixed', click: () => startWalk(true) },
     { label: 'Sleep now / 睡觉', click: () => startActivity('sleep', 25000) },
     { label: 'Play a game / 打游戏', click: () => startActivity('gaming', 20000) },
+    { label: 'YouTube / 开播提醒', submenu: [
+      { label: '开播状态 · ' + liveStatus, enabled: false },
+      { label: '自动提醒', type: 'checkbox', checked: settings.liveReminders, click: item => change('liveReminders', item.checked) },
+      { label: '立即检查', enabled: !liveChecking, click: checkLive },
+      ...activeStreams.map(stream => ({ label: '▶ ' + stream.title, click: () => openStream(stream.id) })),
+      { label: '打开葛葉频道', click: () => shell.openExternal(CHANNEL_URL) }
+    ] },
+    { label: 'Updates / 在线更新', submenu: [
+      { label: `当前版本 v${app.getVersion()}`, enabled: false },
+      { label: updateStatus, enabled: false },
+      { label: '每月检查更新', type: 'checkbox', checked: settings.autoUpdates, enabled: app.isPackaged, click: item => change('autoUpdates', item.checked) },
+      { label: '立即检查更新', enabled: app.isPackaged && !updateReady, click: () => updates?.check() },
+      { label: '安装更新并重启', enabled: updateReady, click: () => updates?.install() }
+    ] },
     { label: 'Reload assets / 刷新素材', click: () => { assetKey = null; readAssets(); } },
     { type: 'separator' },
     { label: shown ? 'Hide pet / 隐藏' : 'Show pet / 显示', click: toggleVisibility },
@@ -271,6 +338,14 @@ ipcMain.on('pet-menu', event => { if (trusted(event)) showPetMenu(); });
 app.whenReady().then(() => {
   if (process.platform === 'darwin') app.dock.hide();
   loadSettings(); readAssets(); createPet();
+  updates = createUpdates({
+    enabled: () => settings.autoUpdates,
+    lastCheckedAt: () => settings.lastUpdateCheck,
+    onChecked: timestamp => { settings.lastUpdateCheck = timestamp; saveSettings(); },
+    notify,
+    onStatus: (status, ready = false) => { updateStatus = status; updateReady = ready; refreshMenu(); }
+  });
+  scheduleLiveChecks();
 });
-app.on('before-quit', () => { clearInterval(timer); clearInterval(pollTimer); });
+app.on('before-quit', () => { clearInterval(timer); clearInterval(pollTimer); clearInterval(liveTimer); });
 app.on('window-all-closed', () => app.quit());
