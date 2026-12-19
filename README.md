@@ -33,7 +33,7 @@ npm start
 
 发布时先更新 `package.json` 和 `package-lock.json` 中的版本号，提交后推送匹配的 `v` 开头版本标签。GitHub Actions 构建 Windows 安装包和 macOS 安装包，并在构建全部成功后发布安装包及更新清单。
 
-macOS 自动安装更新需要有效的 Apple 代码签名。若 GitHub 仓库是私有仓库，运行已安装应用时需要提供有仓库读取权限的 `GH_TOKEN` 环境变量。凭证应保存在本地或 CI 密钥配置中。
+macOS 自动安装更新需要有效的 Apple 代码签名。本公开仓库的发布版无需个人 GitHub Token。
 
 原型采用 Electron（JavaScript）以便在现有 Mac 环境直接验证，并为 Windows 共用行为与动画代码。尚未进行 Windows 真机测试。
 

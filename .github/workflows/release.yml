@@ -24,7 +24,7 @@ jobs:
             args: --win --x64
             signing_link: WIN_CSC_LINK
             signing_password: WIN_CSC_KEY_PASSWORD
-          - os: macos-14
+          - os: macos-15
             args: --mac --universal
             signing_link: MAC_CSC_LINK
             signing_password: MAC_CSC_KEY_PASSWORD
