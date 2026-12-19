@@ -1,0 +1,186 @@
+{
+  "skins": [
+    {
+      "id": "a",
+      "name": "Classic",
+      "ja": "ジャージ",
+      "zh": "经典运动服",
+      "file": "a-stand.png",
+      "animations": {
+        "idle": "a-idle.gif",
+        "walk": "a-walk.webp",
+        "sleep": "a-sleep.gif",
+        "gaming": "a-gaming.webp"
+      },
+      "hitAreas": {
+        "idle": [
+          57,
+          20,
+          260,
+          468
+        ],
+        "walk": [
+          44,
+          20,
+          270,
+          468
+        ],
+        "sleep": [
+          53,
+          141,
+          259,
+          468
+        ],
+        "gaming": [
+          55,
+          137,
+          272,
+          468
+        ]
+      }
+    },
+    {
+      "id": "b",
+      "name": "Vampire",
+      "ja": "吸血鬼",
+      "zh": "吸血鬼贵族装",
+      "file": "b-stand.png",
+      "animations": {
+        "idle": "b-idle.gif",
+        "walk": "b-walk.webp",
+        "sleep": "b-sleep.gif",
+        "gaming": "b-gaming.webp"
+      },
+      "hitAreas": {
+        "idle": [
+          47,
+          22,
+          261,
+          467
+        ],
+        "walk": [
+          26,
+          20,
+          276,
+          468
+        ],
+        "sleep": [
+          31,
+          148,
+          275,
+          468
+        ],
+        "gaming": [
+          15,
+          129,
+          306,
+          468
+        ]
+      }
+    },
+    {
+      "id": "c",
+      "name": "Gamer",
+      "ja": "ゲーマー",
+      "zh": "宅家游戏装",
+      "file": "c-stand.png",
+      "animations": {
+        "idle": "c-idle.gif",
+        "walk": "c-walk.webp",
+        "sleep": "c-sleep.gif",
+        "gaming": "c-gaming.webp"
+      },
+      "hitAreas": {
+        "idle": [
+          56,
+          23,
+          259,
+          468
+        ],
+        "walk": [
+          44,
+          20,
+          273,
+          468
+        ],
+        "sleep": [
+          53,
+          138,
+          263,
+          468
+        ],
+        "gaming": [
+          57,
+          135,
+          274,
+          468
+        ]
+      }
+    },
+    {
+      "id": "d",
+      "name": "Streetwear",
+      "ja": "ストリート",
+      "zh": "街头潮流装",
+      "file": "d-stand.png",
+      "animations": {
+        "idle": "d-idle.gif",
+        "walk": "d-walk.webp",
+        "sleep": "d-sleep.gif",
+        "gaming": "d-gaming.webp"
+      },
+      "hitAreas": {
+        "idle": [
+          58,
+          22,
+          257,
+          468
+        ],
+        "walk": [
+          34,
+          21,
+          278,
+          468
+        ],
+        "sleep": [
+          55,
+          148,
+          259,
+          468
+        ],
+        "gaming": [
+          58,
+          144,
+          280,
+          468
+        ]
+      }
+    }
+  ],
+  "phrases": [
+    {
+      "ja": "ん？",
+      "zh": "嗯？"
+    },
+    {
+      "ja": "ゲームしよーぜ。",
+      "zh": "来打游戏吧。"
+    },
+    {
+      "ja": "ねむ……",
+      "zh": "好困……"
+    },
+    {
+      "ja": "なに見てんの？",
+      "zh": "在看什么？"
+    },
+    {
+      "ja": "ちょっと休憩。",
+      "zh": "休息一下。"
+    },
+    {
+      "ja": "おつかれ。",
+      "zh": "辛苦了。"
+    }
+  ]
+}

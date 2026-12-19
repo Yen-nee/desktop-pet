@@ -1,0 +1,18 @@
+{
+  "name": "kuzuha-desktop-pet",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Personal cross-platform chibi desktop companion",
+  "main": "src/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "check": "node --check src/main.cjs && node --check src/preload.cjs && node --check src/pet.js"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
+}
