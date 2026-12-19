@@ -1,6 +1,6 @@
 {
   "name": "kuzuha-desktop-pet",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "Unofficial non-commercial Kuzuha fan desktop companion",
   "main": "src/main.cjs",

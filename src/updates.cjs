@@ -8,7 +8,7 @@ function createUpdates({ enabled, lastCheckedAt, onChecked, onStatus, notify }) 
     return { check() {}, setEnabled() {}, install() {} };
   }
   const { autoUpdater } = require('electron-updater');
-  let busy = false, downloaded = false, manualRequested = false;
+  let busy = false, downloaded = false;
   autoUpdater.autoDownload = false;
   autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.allowPrerelease = false;
@@ -25,27 +25,22 @@ function createUpdates({ enabled, lastCheckedAt, onChecked, onStatus, notify }) 
     console.warn('Update:', error.message);
     onStatus('更新检查或下载失败，稍后重试', downloaded);
   });
-  async function check(manual = true) {
-    if (downloaded) return;
-    if (manual) manualRequested = true;
-    if (busy) return;
+  async function check() {
+    if (downloaded || busy) return;
     busy = true;
     try {
-      onChecked(Date.now());
       const result = await autoUpdater.checkForUpdates();
-      if (!result?.isUpdateAvailable) return;
-      if (manualRequested) {
+      if (result?.isUpdateAvailable) {
         onStatus(`正在下载 v${result.updateInfo.version}…`);
         await autoUpdater.downloadUpdate();
-      } else {
-        notify('桌宠有新版本', `v${result.updateInfo.version}，请从菜单检查更新以下载。`);
       }
+      onChecked(Date.now());
     }
     catch { /* The updater emits the error event. */ }
-    finally { busy = false; manualRequested = false; }
+    finally { busy = false; }
   }
   function checkIfDue() {
-    if (enabled() && Date.now() - lastCheckedAt() >= UPDATE_INTERVAL) check(false);
+    if (enabled() && Date.now() - lastCheckedAt() >= UPDATE_INTERVAL) check();
   }
   function setEnabled() {
     checkIfDue();
@@ -54,7 +49,7 @@ function createUpdates({ enabled, lastCheckedAt, onChecked, onStatus, notify }) 
   const timer = setInterval(checkIfDue, DAY);
   const startup = setTimeout(checkIfDue, 5000);
   app.once('before-quit', () => { clearInterval(timer); clearTimeout(startup); });
-  onStatus(`当前版本 v${app.getVersion()}`);
+  onStatus('等待检查更新');
   return { check, setEnabled, install };
 }
 

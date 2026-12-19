@@ -209,6 +209,7 @@ function scheduleLiveChecks() {
 function menuTemplate() {
   return [
     { label: '葛葉 · Kuzuha（非官方同人）', enabled: false },
+    { label: `Version / 版本 v${app.getVersion()}`, enabled: false },
     { type: 'separator' },
     { label: 'Outfit / 服装', submenu: manifest.skins.map(s => radio('skin', s.id, `${s.name} · ${s.zh}`)) },
     { label: 'Movement / 活动模式', submenu: [radio('mode', 'free', '自由活动 · Roam'), radio('mode', 'edge', '屏幕底部 · Edge'), radio('mode', 'fixed', '固定位置 · Stay')] },
@@ -230,7 +231,7 @@ function menuTemplate() {
     { label: 'Updates / 在线更新', submenu: [
       { label: `当前版本 v${app.getVersion()}`, enabled: false },
       { label: updateStatus, enabled: false },
-      { label: '每月检查更新', type: 'checkbox', checked: settings.autoUpdates, enabled: app.isPackaged, click: item => change('autoUpdates', item.checked) },
+      { label: '每月检查并自动下载更新', type: 'checkbox', checked: settings.autoUpdates, enabled: app.isPackaged, click: item => change('autoUpdates', item.checked) },
       { label: '立即检查更新', enabled: app.isPackaged && !updateReady, click: () => updates?.check() },
       { label: '安装更新并重启', enabled: updateReady, click: () => updates?.install() }
     ] },
