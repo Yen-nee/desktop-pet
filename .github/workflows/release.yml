@@ -1,12 +1,21 @@
 name: Release Windows desktop pet
+run-name: Release Windows v${{ inputs.version }}
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
+    inputs:
+      version:
+        description: Version selected by Prepare Windows release
+        required: true
+        type: string
+      source_sha:
+        description: Source commit selected by Prepare Windows release
+        required: true
+        type: string
 
 concurrency:
   group: windows-release-main
   cancel-in-progress: false
+  queue: max
 
 permissions:
   contents: write
@@ -31,46 +40,39 @@ jobs:
           cache: npm
       - name: Determine release version
         id: version
+        run: bash .github/scripts/release-version.sh
+      - name: Confirm requested release
+        id: request
+        env:
+          EXPECTED_VERSION: ${{ inputs.version }}
+          EXPECTED_SOURCE: ${{ inputs.source_sha }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+          RESUME: ${{ steps.version.outputs.resume }}
+          SKIP: ${{ steps.version.outputs.skip }}
         run: |
           set -euo pipefail
-          version=$(node -p 'require("./package.json").version')
-          tag="v$version"
-          # A previous run may have pushed its release commit before uploading.
-          if [ "$(git log -1 --format=%s)" = "chore(release): $tag" ] &&
-             [ "$(git rev-parse -q --verify "refs/tags/$tag^{commit}")" = "$(git rev-parse HEAD)" ]; then
-            state=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || true)
-            if [ "$state" = false ]; then
-              echo "skip=true" >> "$GITHUB_OUTPUT"
-              echo "$tag is already published."
-              exit 0
-            fi
-            echo "resume=true" >> "$GITHUB_OUTPUT"
-          else
-            # Honor a new explicit version; otherwise increment the latest released version.
-            version=$(node -e '
-              const tags = require("node:child_process").execFileSync("git", ["tag", "--list"], { encoding: "utf8" });
-              const current = require("./package.json").version.split(".").map(Number);
-              const compare = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
-              const latest = tags.split(/\r?\n/).filter(tag => /^v\d+\.\d+\.\d+$/.test(tag)).map(tag => tag.slice(1).split(".").map(Number)).sort((a, b) => compare(b, a))[0];
-              if (!latest || compare(current, latest) > 0) console.log(current.join("."));
-              else {
-                latest[2]++;
-                console.log(latest.join("."));
-              }
-            ')
-            npm version "$version" --allow-same-version --no-git-tag-version --ignore-scripts
-            tag="v$version"
-            echo "resume=false" >> "$GITHUB_OUTPUT"
+          if [ "$SKIP" = true ]; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "The current release is already published." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "skip=false" >> "$GITHUB_OUTPUT"
-      - if: steps.version.outputs.skip == 'false'
+          if [ "$EXPECTED_VERSION" != "$RELEASE_VERSION" ] ||
+             { [ "$EXPECTED_SOURCE" != "$(git rev-parse HEAD)" ] &&
+               { [ "$RESUME" != true ] || [ "$EXPECTED_SOURCE" != "$(git rev-parse HEAD^1)" ]; }; }; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "Superseded release request. A newer main revision or version is available." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$RESUME" != true ]; then
+            npm version "$RELEASE_VERSION" --allow-same-version --no-git-tag-version --ignore-scripts
+          fi
+          echo "build=true" >> "$GITHUB_OUTPUT"
+      - if: steps.request.outputs.build == 'true'
         run: npm ci
-      - if: steps.version.outputs.skip == 'false'
+      - if: steps.request.outputs.build == 'true'
         run: npm run check
       - name: Build Windows x64 installer
-        if: steps.version.outputs.skip == 'false'
+        if: steps.request.outputs.build == 'true'
         run: |
           if [ -z "$CSC_LINK" ]; then
             unset CSC_LINK CSC_KEY_PASSWORD
@@ -81,7 +83,7 @@ jobs:
           CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
       - name: Verify update assets
-        if: steps.version.outputs.skip == 'false'
+        if: steps.request.outputs.build == 'true'
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
@@ -103,7 +105,7 @@ jobs:
             assert.ok(fs.statSync(`dist/${installer}.blockmap`).size > 0);
           '
       - name: Commit and tag successful build
-        if: steps.version.outputs.skip == 'false' && steps.version.outputs.resume == 'false'
+        if: steps.request.outputs.build == 'true' && steps.version.outputs.resume == 'false'
         env:
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
         run: |
@@ -116,7 +118,7 @@ jobs:
           # Atomically write the version and tag. A concurrent source push wins safely.
           git push --atomic origin HEAD:refs/heads/main "refs/tags/$RELEASE_TAG"
       - name: Publish GitHub Release
-        if: steps.version.outputs.skip == 'false'
+        if: steps.request.outputs.build == 'true'
         env:
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
           RELEASE_VERSION: ${{ steps.version.outputs.version }}

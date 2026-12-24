@@ -1,0 +1,42 @@
+name: Prepare Windows release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: windows-release-main
+  cancel-in-progress: false
+  queue: max
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Determine release version
+        id: version
+        run: bash .github/scripts/release-version.sh
+      - name: Start versioned release
+        if: steps.version.outputs.skip == 'false'
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          gh workflow run release.yml --ref main \
+            -f version="$RELEASE_VERSION" \
+            -f source_sha="$(git rev-parse HEAD)"
+          echo "Dispatched Windows v$RELEASE_VERSION." >> "$GITHUB_STEP_SUMMARY"

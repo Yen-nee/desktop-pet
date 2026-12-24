@@ -33,7 +33,7 @@ npm start
 
 在线更新从 [GitHub Releases](https://github.com/Yen-nee/desktop-pet/releases) 读取正式版本。安装发布版后，每隔 30 天自动检查一次，有新版本时自动下载并提醒。托盘菜单可以查看当前版本、立即检查更新或选择「安装更新并重启」。
 
-将代码推送到 `main` 分支即可自动发布 Windows 版本。GitHub Actions 会采用显式提升的新版本号，或递增补丁版本号、构建并校验安装包，随后提交版本号、创建对应标签及发布更新清单。
+将代码推送到 `main` 分支即可自动发布 Windows 版本。GitHub Actions 会采用显式提升的新版本号，或递增补丁版本号、构建并校验安装包，随后提交版本号、创建对应标签及发布更新清单。实际构建记录的标题会显示对应的版本号（例如 `Release Windows v0.3.3`），也可以在 Actions 中手动运行 `Prepare Windows release` 重试发布。
 
 macOS 自动安装更新需要有效的 Apple 代码签名。本公开仓库的发布版无需个人 GitHub Token。
 
