@@ -2,7 +2,7 @@ const sprite = document.getElementById('sprite');
 const wrap = document.getElementById('spriteWrap');
 const bubble = document.getElementById('bubble');
 let direction = 1, pointer = null, moved = false, bubbleTimer;
-let skin, motion = 'idle', currentURL, request = 0, previousFrame;
+let skin, motion = 'idle', currentURL, request = 0, previousFrame, liveActive = false;
 const images = new Map();
 
 function preload(url) {
@@ -26,6 +26,7 @@ function clearTransition() {
 function applyMotionClass(animated) {
   wrap.className = motion;
   wrap.classList.toggle('image-motion', animated);
+  wrap.classList.toggle('live-active', liveActive);
 }
 
 async function updateSprite() {
@@ -51,7 +52,7 @@ async function updateSprite() {
     frame.className = 'previous-frame';
     frame.style.height = sprite.style.height;
     frame.style.setProperty('--direction', sprite.style.getPropertyValue('--direction'));
-    wrap.insertBefore(frame, sprite);
+    sprite.parentElement.insertBefore(frame, sprite);
     previousFrame = frame;
   }
   currentURL = url;
@@ -80,6 +81,7 @@ window.pet.onMotion(({ state, direction: nextDirection }) => {
   sprite.style.setProperty('--direction', direction);
   updateSprite();
 });
+window.pet.onLiveStatus(active => { liveActive = active; wrap.classList.toggle('live-active', active); });
 window.pet.onPhrase(text => { if (!text) return; bubble.textContent = text; bubble.classList.add('visible'); clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => bubble.classList.remove('visible'),4200); });
 document.addEventListener('pointerdown', event => {
   if (event.button === 2 || (event.button === 0 && event.ctrlKey)) {

@@ -6,7 +6,7 @@ const { CHANNEL_URL, CHECK_INTERVAL, API_CHECK_INTERVAL, liveStreams, validId } 
 const { createUpdates } = require('./updates.cjs');
 
 const assets = path.join(__dirname, '..', 'assets');
-const defaults = { skin: 'a', mode: 'edge', language: 'both', size: 180, bubbles: true, randomInteractions: true, timeAwareness: true, liveReminders: true, autoUpdates: true, lastUpdateCheck: 0, notifiedStreams: [] };
+const defaults = { skin: 'a', mode: 'edge', language: 'both', size: 180, bubbles: true, randomInteractions: true, timeAwareness: true, liveReminders: true, liveDisplay: 'persistent', autoUpdates: true, lastUpdateCheck: 0, notifiedStreams: [] };
 let settings = { ...defaults };
 let pet, tray, manifest, timer, pollTimer, settingsFile, assetKey;
 let dragging = false, dragOffset = null, direction = -1, walking = false;
@@ -42,6 +42,7 @@ function loadSettings() {
   if (!['edge', 'free', 'fixed'].includes(settings.mode)) settings.mode = defaults.mode;
   if (![120, 150, 180, 220, 260].includes(settings.size)) settings.size = defaults.size;
   if (!['ja', 'zh', 'both'].includes(settings.language)) settings.language = defaults.language;
+  if (!['once', 'persistent'].includes(settings.liveDisplay)) settings.liveDisplay = defaults.liveDisplay;
 }
 
 function saveSettings() {
@@ -174,7 +175,12 @@ function change(key, value) {
   saveSettings(); refreshMenu();
   if (key === 'randomInteractions') scheduleInteraction();
   if (key === 'timeAwareness') { timePeriod = null; nextTimeGreetingAt = Date.now() + 3000; }
-  if (key === 'liveReminders') { if (!value) pendingLive = false; scheduleLiveChecks(); }
+  if (key === 'liveReminders') {
+    if (!value) pendingLive = false;
+    updateLiveDisplay();
+    scheduleLiveChecks();
+  }
+  if (key === 'liveDisplay') updateLiveDisplay();
   if (key === 'autoUpdates') updates?.setEnabled();
 }
 function radio(key, value, label) { return { label, type: 'radio', checked: settings[key] === value, click: () => change(key, value) }; }
@@ -209,6 +215,9 @@ function notify(title, body, click) {
   notification.show();
 }
 function openStream(id) { if (validId(id)) shell.openExternal(`https://www.youtube.com/watch?v=${id}`); }
+function updateLiveDisplay() {
+  send('live-status', settings.liveReminders && settings.liveDisplay === 'persistent' && activeStreams.length > 0);
+}
 async function checkLive() {
   if (liveChecking) return;
   liveChecking = true;
@@ -217,7 +226,9 @@ async function checkLive() {
   try {
     activeStreams = await liveStreams(net.fetch, process.env.KUZUHA_YOUTUBE_API_KEY);
     liveStatus = activeStreams.length ? '直播中 · LIVE' : '目前未开播';
+    updateLiveDisplay();
     if (!settings.liveReminders) return;
+    if (!activeStreams.length) pendingLive = false;
     for (const stream of activeStreams) {
       if (settings.notifiedStreams.includes(stream.id)) continue;
       settings.notifiedStreams = [...settings.notifiedStreams, stream.id].slice(-50);
@@ -266,6 +277,7 @@ function menuTemplate() {
     { label: 'YouTube / 开播提醒', submenu: [
       { label: '开播状态 · ' + liveStatus, enabled: false },
       { label: '自动提醒', type: 'checkbox', checked: settings.liveReminders, click: item => change('liveReminders', item.checked) },
+      { label: 'LIVE 显示模式', submenu: [radio('liveDisplay','once','开播时提醒一次'), radio('liveDisplay','persistent','直播期间持续显示 LIVE')] },
       { label: '立即检查', enabled: !liveChecking, click: checkLive },
       { label: '预览开播动画', click: () => playInteraction(liveGreeting) },
       ...activeStreams.map(stream => ({ label: '▶ ' + stream.title, click: () => openStream(stream.id) })),
@@ -370,7 +382,7 @@ function createPet() {
   if (process.platform === 'darwin') pet.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false });
   pet.loadFile(path.join(__dirname, 'pet.html'));
   pet.webContents.on('context-menu', showPetMenu);
-  pet.webContents.once('did-finish-load', () => { sendSkin(); pet.showInactive(); setMotion('idle'); nextAction = Date.now() + 2500; nextGamingAt = Date.now() + 45000; lastPhrase = Date.now(); nextTimeGreetingAt = Date.now() + 6000; scheduleInteraction(); rendererReady = true; });
+  pet.webContents.once('did-finish-load', () => { sendSkin(); pet.showInactive(); setMotion('idle'); nextAction = Date.now() + 2500; nextGamingAt = Date.now() + 45000; lastPhrase = Date.now(); nextTimeGreetingAt = Date.now() + 6000; scheduleInteraction(); rendererReady = true; updateLiveDisplay(); });
   pet.on('close', () => { if (timer) clearInterval(timer); });
   const icon = nativeImage.createFromPath(path.join(assets, 'a.png')).resize({ width: 18, height: 18 });
   tray = new Tray(icon); tray.setToolTip('Kuzuha Desktop Pet');
