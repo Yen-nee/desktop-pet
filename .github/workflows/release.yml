@@ -46,15 +46,19 @@ jobs:
             fi
             echo "resume=true" >> "$GITHUB_OUTPUT"
           else
-            # Use the greatest stable version from package.json and existing tags.
+            # Honor a new explicit version; otherwise increment the latest released version.
             version=$(node -e '
               const tags = require("node:child_process").execFileSync("git", ["tag", "--list"], { encoding: "utf8" });
-              const versions = [require("./package.json").version, ...tags.split(/\r?\n/).filter(tag => /^v\d+\.\d+\.\d+$/.test(tag)).map(tag => tag.slice(1))];
-              const latest = versions.map(version => version.split(".").map(Number)).sort((a, b) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2])[0];
-              latest[2]++;
-              console.log(latest.join("."));
+              const current = require("./package.json").version.split(".").map(Number);
+              const compare = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+              const latest = tags.split(/\r?\n/).filter(tag => /^v\d+\.\d+\.\d+$/.test(tag)).map(tag => tag.slice(1).split(".").map(Number)).sort((a, b) => compare(b, a))[0];
+              if (!latest || compare(current, latest) > 0) console.log(current.join("."));
+              else {
+                latest[2]++;
+                console.log(latest.join("."));
+              }
             ')
-            npm version "$version" --no-git-tag-version --ignore-scripts
+            npm version "$version" --allow-same-version --no-git-tag-version --ignore-scripts
             tag="v$version"
             echo "resume=false" >> "$GITHUB_OUTPUT"
           fi
@@ -107,7 +111,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add package.json package-lock.json
-          git commit -m "chore(release): $RELEASE_TAG"
+          git commit --allow-empty -m "chore(release): $RELEASE_TAG"
           git tag "$RELEASE_TAG"
           # Atomically write the version and tag. A concurrent source push wins safely.
           git push --atomic origin HEAD:refs/heads/main "refs/tags/$RELEASE_TAG"

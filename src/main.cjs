@@ -6,7 +6,7 @@ const { CHANNEL_URL, CHECK_INTERVAL, API_CHECK_INTERVAL, liveStreams, validId } 
 const { createUpdates } = require('./updates.cjs');
 
 const assets = path.join(__dirname, '..', 'assets');
-const defaults = { skin: 'a', mode: 'edge', language: 'both', size: 180, bubbles: true, liveReminders: true, autoUpdates: true, lastUpdateCheck: 0, notifiedStreams: [] };
+const defaults = { skin: 'a', mode: 'edge', language: 'both', size: 180, bubbles: true, randomInteractions: true, timeAwareness: true, liveReminders: true, autoUpdates: true, lastUpdateCheck: 0, notifiedStreams: [] };
 let settings = { ...defaults };
 let pet, tray, manifest, timer, pollTimer, settingsFile, assetKey;
 let dragging = false, dragOffset = null, direction = -1, walking = false;
@@ -14,6 +14,21 @@ let nextAction = Infinity, walkUntil = 0, manualWalkUntil = 0, lastPhrase = 0, a
 let ignore = false, menuOpen = false, hitArea, motionHitAreas = {}, currentMotion = 'idle';
 let timedActivity = null, activityUntil = 0, nextGamingAt = Infinity;
 let liveTimer, liveChecking = false, liveStatus = '等待检查', activeStreams = [];
+let nextInteractionAt = Infinity, timePeriod = null, nextTimeGreetingAt = 0;
+let pendingLive = false, rendererReady = false;
+const interactions = [
+  { motion: 'stretch', duration: 1800, ja: 'ん〜っ！', zh: '伸个懒腰！' },
+  { motion: 'peek', duration: 2200, ja: 'おーい、何してんの？', zh: '喂，在做什么呢？' },
+  { motion: 'react', duration: 850, ja: 'ちょっと休憩しよ。', zh: '稍微休息一下吧。' },
+  { motion: 'yawn', duration: 2100, ja: 'ふぁ〜……', zh: '哈啊……好困。' }
+];
+const timeGreetings = {
+  morning: { motion: 'stretch', duration: 1800, ja: 'おはよ。', zh: '早啊。' },
+  day: { motion: 'peek', duration: 2200, ja: '今日もおつかれ。', zh: '今天也辛苦了。' },
+  evening: { motion: 'react', duration: 850, ja: 'そろそろ休憩しよ。', zh: '差不多该休息啦。' },
+  night: { motion: 'yawn', duration: 2100, ja: 'まだ起きてんの？', zh: '还没睡啊？' }
+};
+const liveGreeting = { motion: 'live', duration: 4200, ja: '配信始まったぞ！', zh: '开播啦！' };
 let updates, updateStatus = '等待检查', updateReady = false;
 const notifications = new Set();
 
@@ -22,7 +37,7 @@ function loadSettings() {
   try { settings = { ...defaults, ...JSON.parse(fs.readFileSync(settingsFile, 'utf8')) }; } catch {}
   delete settings.passthrough;
   settings.notifiedStreams = Array.isArray(settings.notifiedStreams) ? settings.notifiedStreams.filter(validId).slice(-50) : [];
-  for (const key of ['liveReminders', 'autoUpdates']) if (typeof settings[key] !== 'boolean') settings[key] = defaults[key];
+  for (const key of ['randomInteractions', 'timeAwareness', 'liveReminders', 'autoUpdates']) if (typeof settings[key] !== 'boolean') settings[key] = defaults[key];
   if (!Number.isFinite(settings.lastUpdateCheck) || settings.lastUpdateCheck < 0 || settings.lastUpdateCheck > Date.now()) settings.lastUpdateCheck = 0;
   if (!['edge', 'free', 'fixed'].includes(settings.mode)) settings.mode = defaults.mode;
   if (![120, 150, 180, 220, 260].includes(settings.size)) settings.size = defaults.size;
@@ -114,10 +129,30 @@ function setIgnore(value) {
 }
 function setMotion(state) { currentMotion = state; send('motion', { state, direction }); }
 function phrase() {
-  if (!settings.bubbles || !manifest || !manifest.phrases.length) return;
-  const line = manifest.phrases[Math.floor(Math.random() * manifest.phrases.length)];
+  showPhrase(manifest.phrases[Math.floor(Math.random() * manifest.phrases.length)]);
+}
+function showPhrase(line) {
+  if (!settings.bubbles || !line) return;
   send('phrase', settings.language === 'both' ? `${line.ja}\n${line.zh}` : line[settings.language]);
   lastPhrase = Date.now();
+}
+function scheduleInteraction(now = Date.now()) {
+  nextInteractionAt = now + 60000 + Math.random() * 90000;
+}
+function localTimePeriod() {
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 11) return 'morning';
+  if (hour >= 11 && hour < 18) return 'day';
+  if (hour >= 18 && hour < 23) return 'evening';
+  return 'night';
+}
+function playInteraction(interaction) {
+  startActivity(interaction.motion, interaction.duration);
+  showPhrase(interaction);
+  scheduleInteraction();
+}
+function randomInteraction() {
+  playInteraction(interactions[Math.floor(Math.random() * interactions.length)]);
 }
 function boundsForSize() { return { width: Math.max(200, Math.ceil(settings.size * 0.9)), height: settings.size + 83 }; }
 function workArea() { return screen.getDisplayMatching(pet.getBounds()).workArea; }
@@ -137,7 +172,9 @@ function change(key, value) {
     if (value === 'edge') fitToScreen(true);
   }
   saveSettings(); refreshMenu();
-  if (key === 'liveReminders') scheduleLiveChecks();
+  if (key === 'randomInteractions') scheduleInteraction();
+  if (key === 'timeAwareness') { timePeriod = null; nextTimeGreetingAt = Date.now() + 3000; }
+  if (key === 'liveReminders') { if (!value) pendingLive = false; scheduleLiveChecks(); }
   if (key === 'autoUpdates') updates?.setEnabled();
 }
 function radio(key, value, label) { return { label, type: 'radio', checked: settings[key] === value, click: () => change(key, value) }; }
@@ -186,11 +223,7 @@ async function checkLive() {
       settings.notifiedStreams = [...settings.notifiedStreams, stream.id].slice(-50);
       saveSettings();
       notify('葛葉开播啦！', stream.title, () => openStream(stream.id));
-      if (settings.bubbles) {
-        const line = { ja: '配信始まったぞ！', zh: '开播啦！' };
-        send('phrase', settings.language === 'both' ? `${line.ja}\n${line.zh}` : line[settings.language]);
-        lastPhrase = Date.now();
-      }
+      pendingLive = true;
     }
   } catch (error) {
     console.warn('YouTube:', error.message);
@@ -217,6 +250,15 @@ function menuTemplate() {
     { label: 'Language / 台词', submenu: [radio('language','ja','日本語'),radio('language','zh','中文'),radio('language','both','日本語 + 中文')] },
     { label: 'Text bubbles / 文字气泡', type: 'checkbox', checked: settings.bubbles, click: item => change('bubbles', item.checked) },
     { label: 'Say something / 说句话', click: phrase },
+    { label: 'Interaction / 日常互动', submenu: [
+      { label: '随机小动作', type: 'checkbox', checked: settings.randomInteractions, click: item => change('randomInteractions', item.checked) },
+      { label: '时间感知', type: 'checkbox', checked: settings.timeAwareness, click: item => change('timeAwareness', item.checked) },
+      { label: '随机互动一次', click: randomInteraction },
+      { label: '预览伸懒腰', click: () => playInteraction(interactions[0]) },
+      { label: '预览探头', click: () => playInteraction(interactions[1]) },
+      { label: '预览打哈欠', click: () => playInteraction(interactions[3]) },
+      { label: '预览当前时段问候', click: () => playInteraction(timeGreetings[localTimePeriod()]) }
+    ] },
     { label: 'Idle now / 待机', click: () => startActivity('idle', 10000) },
     { label: 'Walk now / 立即走动', enabled: settings.mode !== 'fixed', click: () => startWalk(true) },
     { label: 'Sleep now / 睡觉', click: () => startActivity('sleep', 25000) },
@@ -225,6 +267,7 @@ function menuTemplate() {
       { label: '开播状态 · ' + liveStatus, enabled: false },
       { label: '自动提醒', type: 'checkbox', checked: settings.liveReminders, click: item => change('liveReminders', item.checked) },
       { label: '立即检查', enabled: !liveChecking, click: checkLive },
+      { label: '预览开播动画', click: () => playInteraction(liveGreeting) },
       ...activeStreams.map(stream => ({ label: '▶ ' + stream.title, click: () => openStream(stream.id) })),
       { label: '打开葛葉频道', click: () => shell.openExternal(CHANNEL_URL) }
     ] },
@@ -260,7 +303,7 @@ function toggleVisibility() {
 }
 
 function tick() {
-  if (!pet || !shown || menuOpen) return;
+  if (!pet || !rendererReady || !shown || menuOpen) return;
   const cursor = screen.getCursorScreenPoint(), b = pet.getBounds();
   if (dragging) {
     if (dragOffset) pet.setPosition(Math.round(cursor.x - dragOffset.x), Math.round(cursor.y - dragOffset.y));
@@ -269,22 +312,39 @@ function tick() {
   const now = Date.now();
   const hovered = cursorOverPet(cursor, b);
   setIgnore(!hovered);
+  if (pendingLive) {
+    pendingLive = false;
+    playInteraction(liveGreeting);
+    return;
+  }
   if (timedActivity) {
     if (now < activityUntil) return;
     timedActivity = null;
     nextAction = now + 3000;
     setMotion('idle');
   }
-  const idle = now >= manualWalkUntil && powerMonitor.getSystemIdleTime() > 75;
+  const period = localTimePeriod();
+  const nighttime = settings.timeAwareness && period === 'night';
+  const systemIdle = powerMonitor.getSystemIdleTime();
+  const idle = now >= manualWalkUntil && systemIdle > (nighttime ? 40 : 75);
   if (idle !== asleep) { asleep = idle; walking = false; setMotion(asleep ? 'sleep' : 'idle'); nextAction = now + 3000; }
   if (asleep) return;
-  if (settings.bubbles && now - lastPhrase > 45000 && Math.random() < 0.006) phrase();
+  if (settings.timeAwareness && period !== timePeriod && now >= nextTimeGreetingAt && now - lastPhrase > 4200 && now >= manualWalkUntil) {
+    timePeriod = period;
+    playInteraction(timeGreetings[period]);
+    return;
+  }
+  if (settings.randomInteractions && now >= nextInteractionAt && !walking && now - lastPhrase > 4200) {
+    playInteraction(nighttime ? interactions[3] : interactions[Math.floor(Math.random() * interactions.length)]);
+    return;
+  }
+  if (settings.randomInteractions && settings.bubbles && now - lastPhrase > 45000 && Math.random() < 0.006) phrase();
   if (hovered && now >= manualWalkUntil) {
     if (walking) { walking = false; setMotion('idle'); }
     nextAction = now + 1600;
     return;
   }
-  if (!walking && now >= nextGamingAt) {
+  if (!nighttime && !walking && now >= nextGamingAt) {
     startActivity('gaming', 12000 + Math.random() * 8000);
     return;
   }
@@ -310,7 +370,7 @@ function createPet() {
   if (process.platform === 'darwin') pet.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: false });
   pet.loadFile(path.join(__dirname, 'pet.html'));
   pet.webContents.on('context-menu', showPetMenu);
-  pet.webContents.once('did-finish-load', () => { sendSkin(); pet.showInactive(); setMotion('idle'); nextAction = Date.now() + 2500; nextGamingAt = Date.now() + 45000; lastPhrase = Date.now(); });
+  pet.webContents.once('did-finish-load', () => { sendSkin(); pet.showInactive(); setMotion('idle'); nextAction = Date.now() + 2500; nextGamingAt = Date.now() + 45000; lastPhrase = Date.now(); nextTimeGreetingAt = Date.now() + 6000; scheduleInteraction(); rendererReady = true; });
   pet.on('close', () => { if (timer) clearInterval(timer); });
   const icon = nativeImage.createFromPath(path.join(assets, 'a.png')).resize({ width: 18, height: 18 });
   tray = new Tray(icon); tray.setToolTip('Kuzuha Desktop Pet');

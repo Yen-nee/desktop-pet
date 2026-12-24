@@ -23,6 +23,8 @@ npm start
 
 ## 后续开发
 
+- 未来计划加入五条悟桌宠，探索跨角色互动。
+
 - 更多逐帧动作和窗口边缘互动。
 - 前台游戏应用状态识别和多屏适配测试。
 - 在线素材版本同步。
@@ -31,11 +33,18 @@ npm start
 
 在线更新从 [GitHub Releases](https://github.com/Yen-nee/desktop-pet/releases) 读取正式版本。安装发布版后，每隔 30 天自动检查一次，有新版本时自动下载并提醒。托盘菜单可以查看当前版本、立即检查更新或选择「安装更新并重启」。
 
-将代码推送到 `main` 分支即可自动发布 Windows 版本。GitHub Actions 会递增补丁版本号、构建并校验安装包，随后提交版本号、创建对应标签及发布更新清单。
+将代码推送到 `main` 分支即可自动发布 Windows 版本。GitHub Actions 会采用显式提升的新版本号，或递增补丁版本号、构建并校验安装包，随后提交版本号、创建对应标签及发布更新清单。
 
 macOS 自动安装更新需要有效的 Apple 代码签名。本公开仓库的发布版无需个人 GitHub Token。
 
 原型采用 Electron（JavaScript）以便在现有 Mac 环境直接验证，并为 Windows 共用行为与动画代码。尚未进行 Windows 真机测试。
+
+## v0.3.0 新功能
+
+- 随机互动默认开启，在活跃时每隔约 1–2.5 分钟触发伸懒腰、探头、弹跳或打哈欠，并搭配中日双语台词。四套服装均可使用这些短动作；右键「Interaction / 日常互动」可关闭随机互动或预览动作。
+- 时间感知使用电脑的本地时间，早晨（5–11 时）、白天（11–18 时）、傍晚（18–23 时）和深夜（23–5 时）各有对应问候。深夜更容易打哈欠，闲置 40 秒后睡觉，并减少打游戏。可在日常互动菜单关闭时间感知。
+- 检测到新的直播时触发约 4.2 秒的庆祝跳跃、红色 LIVE 标记与闪光效果。隐藏、拖动或菜单打开时，动画延迟到桌宠可以互动时播放。开播通知依然跨重启去重；在 YouTube 菜单可预览动画，无需等待真实开播。
+- 单独关闭文字气泡后，动作仍然播放。系统启用减少动态效果时，新增的庆祝及日常互动使用静态显示。
 
 ## v0.2.0 新功能
 
@@ -48,7 +57,7 @@ macOS 自动安装更新需要有效的 Apple 代码签名。本公开仓库的�
 
 [公开发布页 · Releases](https://github.com/Yen-nee/desktop-pet/releases/latest)。朋友下载并安装发布版即可检查更新，无需 GitHub 账号或 Token。Windows 使用 `.exe` 安装程序，macOS 使用 `.dmg` 安装程序。
 
-每次向 `main` 推送代码时，GitHub Actions 会根据现有版本和标签自动递增补丁版本（例如 `v0.2.1` → `v0.2.2`），构建 Windows x64 NSIS 安装程序，并发布 `.exe`、`.blockmap` 和 `latest.yml`。版本号会自动写回 `package.json` 和 `package-lock.json`，本地继续开发前请先执行 `git pull --rebase`。快速连续推送会合并为最新代码的发布；失败的发布可以在 Actions 页面重新运行。macOS 安装包可在 Mac 上使用 `npm run dist -- --mac --universal` 单独构建。下载安装首个发布版后才能接收后续在线更新。
+每次向 `main` 推送代码时，GitHub Actions 会优先使用尚未发布的显式新版本（例如 `v0.3.0`），否则根据现有标签递增补丁版本，构建 Windows x64 NSIS 安装程序，并发布 `.exe`、`.blockmap` 和 `latest.yml`。版本号会自动写回 `package.json` 和 `package-lock.json`，本地继续开发前请先执行 `git pull --rebase`。快速连续推送会合并为最新代码的发布；失败的发布可以在 Actions 页面重新运行。macOS 安装包可在 Mac 上使用 `npm run dist -- --mac --universal` 单独构建。下载安装首个发布版后才能接收后续在线更新。
 
 macOS 自动更新需要有效的 Apple Developer ID Application 签名及公证。在 GitHub Actions Secrets 中设置 `MAC_CSC_LINK`、`MAC_CSC_KEY_PASSWORD`、`APPLE_ID`、`APPLE_APP_SPECIFIC_PASSWORD` 和 `APPLE_TEAM_ID`。Windows 签名可配置 `WIN_CSC_LINK` 和 `WIN_CSC_KEY_PASSWORD`。本地已有 GitHub 仓库地址时可执行 `npm run dist` 构建安装包。开发版菜单会提示在线更新需要安装发布版。
 

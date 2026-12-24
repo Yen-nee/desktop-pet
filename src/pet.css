@@ -15,7 +15,7 @@ body { display:flex; flex-direction:column; align-items:center; justify-content:
 #sleep span { font-size:13px; vertical-align:super; }
 .sleep #sleep { opacity:1; animation:float 2s ease-in-out infinite; }
 .sleep.image-motion #sleep { opacity:0; animation:none; }
-#bubble { position:absolute; z-index:1; bottom:calc(var(--pet-height,180px) + 2px); left:50%; transform:translateX(-50%) translateY(5px); opacity:0; background:#fff9fa; color:#30242c; padding:8px 11px; min-width:56px; max-width:calc(100% - 12px); font-size:11px; font-weight:600; line-height:1.45; text-align:center; white-space:pre-line; border-radius:12px; border:1px solid #b76177; box-shadow:0 3px 10px #17081028; pointer-events:none; transition:opacity .16s, transform .16s; }
+#bubble { position:absolute; z-index:1; bottom:calc(var(--pet-height,180px) + 2px); left:50%; transform:translateX(-50%) translateY(5px); opacity:0; background:#fff9fa; color:#30242c; padding:8px 11px; min-width:56px; width:max-content; max-width:calc(100% - 12px); font-size:11px; font-weight:600; line-height:1.45; text-align:center; white-space:pre-line; border-radius:12px; border:1px solid #b76177; box-shadow:0 3px 10px #17081028; pointer-events:none; transition:opacity .16s, transform .16s; }
 #bubble.visible { opacity:1; transform:translateX(-50%); }
 #bubble:after { content:""; position:absolute; width:8px; height:8px; background:#fff9fa; border-right:1px solid #b76177; border-bottom:1px solid #b76177; bottom:-5px; left:calc(50% - 4px); transform:rotate(45deg); }
 @keyframes breathe { 0%,100% { scale:1 1; } 50% { scale:1.018 .985; } }
@@ -25,3 +25,25 @@ body { display:flex; flex-direction:column; align-items:center; justify-content:
 @keyframes float { 0%,100% { translate:0 0; opacity:.7; } 50% { translate:0 -7px; opacity:1; } }
 
 .previous-frame { position:absolute; inset:auto; display:block; width:auto; max-width:100%; object-fit:contain; transform:scaleX(var(--direction,1)); pointer-events:none; }
+
+/* Short reactions use the standing sprite and work with every outfit. */
+#spriteWrap.stretch { animation:stretch 1.8s ease-in-out both; }
+#spriteWrap.peek { animation:peek 2.2s ease-in-out both; }
+#spriteWrap.yawn { animation:yawn 2.1s ease-in-out both; }
+#spriteWrap.live { animation:celebrate 1.4s ease-in-out 3; }
+#liveEffect { display:none; position:absolute; inset:0; pointer-events:none; }
+.live #liveEffect { display:block; }
+.live-badge { position:absolute; top:10%; right:max(-23%,-24px); border-radius:5px; background:#b92348; color:white; padding:3px 6px; font-size:10px; font-weight:800; box-shadow:0 2px 5px #49122255; animation:live-pulse 1.4s ease-in-out infinite; }
+.live-spark { position:absolute; font-size:22px; color:#f8bd56; text-shadow:0 1px 2px #a7475a; animation:sparkle 1.4s ease-in-out infinite; }
+.live-spark.left { top:25%; left:4%; }
+.live-spark.right { top:43%; right:-8%; animation-delay:.25s; }
+@keyframes stretch { 0%,100% { scale:1; } 25% { scale:1.04 .94; } 55%,70% { scale:.97 1.05; rotate:-3deg; } }
+@keyframes peek { 0%,100% { rotate:0deg; translate:0; } 30%,60% { rotate:8deg; translate:4px 0; } }
+@keyframes yawn { 0%,100% { scale:1; rotate:0deg; } 35%,70% { scale:1.025 .97; rotate:-5deg; } }
+@keyframes celebrate { 0%,100% { translate:0 0; scale:1; } 18%,65% { scale:1.06 .94; } 36% { translate:0 -18px; rotate:-5deg; scale:.98 1.04; } 82% { translate:0 -10px; rotate:4deg; } }
+@keyframes live-pulse { 0%,100% { scale:1; } 50% { scale:1.12; } }
+@keyframes sparkle { 0%,100% { opacity:.3; scale:.7; } 50% { opacity:1; scale:1.1; translate:0 -4px; } }
+@media (prefers-reduced-motion: reduce) {
+  #spriteWrap.stretch, #spriteWrap.peek, #spriteWrap.yawn, #spriteWrap.live,
+  #spriteWrap.react, .live-badge, .live-spark { animation:none; }
+}
