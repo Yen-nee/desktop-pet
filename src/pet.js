@@ -4,6 +4,8 @@ const bubble = document.getElementById('bubble');
 let direction = 1, pointer = null, moved = false, bubbleTimer;
 let skin, motion = 'idle', currentURL, request = 0, previousFrame, liveActive = false;
 const images = new Map();
+const shortMotions = new Set(['stretch', 'peek', 'yawn', 'react', 'live']);
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 function preload(url) {
   if (!images.has(url)) {
@@ -31,7 +33,7 @@ function applyMotionClass(animated) {
 
 async function updateSprite() {
   if (!skin) return;
-  const animation = skin.animations[motion];
+  const animation = reducedMotion.matches && shortMotions.has(motion) ? undefined : skin.animations[motion];
   const url = animation || skin.url;
   const nextRequest = ++request;
   if (url === currentURL) {
@@ -42,7 +44,7 @@ async function updateSprite() {
   try { await preload(url); } catch (error) { console.warn('Sprite:', error); return; }
   if (nextRequest !== request) return;
   clearTransition();
-  const canTransition = currentURL && sprite.complete && sprite.naturalWidth && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const canTransition = currentURL && sprite.complete && sprite.naturalWidth && !reducedMotion.matches;
   let frame;
   if (canTransition) {
     frame = document.createElement('canvas');
@@ -81,6 +83,7 @@ window.pet.onMotion(({ state, direction: nextDirection }) => {
   sprite.style.setProperty('--direction', direction);
   updateSprite();
 });
+reducedMotion.addEventListener('change', updateSprite);
 window.pet.onLiveStatus(active => { liveActive = active; wrap.classList.toggle('live-active', active); });
 window.pet.onPhrase(text => { if (!text) return; bubble.textContent = text; bubble.classList.add('visible'); clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => bubble.classList.remove('visible'),4200); });
 document.addEventListener('pointerdown', event => {

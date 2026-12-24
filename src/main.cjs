@@ -19,13 +19,13 @@ let pendingLive = false, rendererReady = false;
 const interactions = [
   { motion: 'stretch', duration: 1800, ja: 'ん〜っ！', zh: '伸个懒腰！' },
   { motion: 'peek', duration: 2200, ja: 'おーい、何してんの？', zh: '喂，在做什么呢？' },
-  { motion: 'react', duration: 850, ja: 'ちょっと休憩しよ。', zh: '稍微休息一下吧。' },
+  { motion: 'react', duration: 850, ja: 'やったー！', zh: '好耶！' },
   { motion: 'yawn', duration: 2100, ja: 'ふぁ〜……', zh: '哈啊……好困。' }
 ];
 const timeGreetings = {
   morning: { motion: 'stretch', duration: 1800, ja: 'おはよ。', zh: '早啊。' },
   day: { motion: 'peek', duration: 2200, ja: '今日もおつかれ。', zh: '今天也辛苦了。' },
-  evening: { motion: 'react', duration: 850, ja: 'そろそろ休憩しよ。', zh: '差不多该休息啦。' },
+  evening: { motion: 'stretch', duration: 1800, ja: 'そろそろ休憩しよ。', zh: '差不多该休息啦。' },
   night: { motion: 'yawn', duration: 2100, ja: 'まだ起きてんの？', zh: '还没睡啊？' }
 };
 const liveGreeting = { motion: 'live', duration: 4200, ja: '配信始まったぞ！', zh: '开播啦！' };
@@ -268,6 +268,7 @@ function menuTemplate() {
       { label: '预览伸懒腰', click: () => playInteraction(interactions[0]) },
       { label: '预览探头', click: () => playInteraction(interactions[1]) },
       { label: '预览打哈欠', click: () => playInteraction(interactions[3]) },
+      { label: '预览开心跳跃', click: () => playInteraction(interactions[2]) },
       { label: '预览当前时段问候', click: () => playInteraction(timeGreetings[localTimePeriod()]) }
     ] },
     { label: 'Idle now / 待机', click: () => startActivity('idle', 10000) },

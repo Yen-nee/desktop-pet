@@ -10,7 +10,12 @@
         "idle": "a-idle.gif",
         "walk": "a-walk.webp",
         "sleep": "a-sleep.gif",
-        "gaming": "a-gaming.webp"
+        "gaming": "a-gaming.webp",
+        "stretch": "a-stretch.gif",
+        "peek": "a-peek.gif",
+        "yawn": "a-yawn.gif",
+        "react": "a-react.gif",
+        "live": "a-live.gif"
       },
       "hitAreas": {
         "idle": [
@@ -36,6 +41,36 @@
           137,
           272,
           468
+        ],
+        "stretch": [
+          29,
+          20,
+          288,
+          468
+        ],
+        "peek": [
+          43,
+          20,
+          273,
+          468
+        ],
+        "yawn": [
+          51,
+          20,
+          259,
+          468
+        ],
+        "react": [
+          32,
+          8,
+          282,
+          468
+        ],
+        "live": [
+          32,
+          8,
+          282,
+          468
         ]
       }
     },
@@ -49,7 +84,12 @@
         "idle": "b-idle.gif",
         "walk": "b-walk.webp",
         "sleep": "b-sleep.gif",
-        "gaming": "b-gaming.webp"
+        "gaming": "b-gaming.webp",
+        "stretch": "b-stretch.gif",
+        "peek": "b-peek.gif",
+        "yawn": "b-yawn.gif",
+        "react": "b-react.gif",
+        "live": "b-live.gif"
       },
       "hitAreas": {
         "idle": [
@@ -75,6 +115,36 @@
           129,
           306,
           468
+        ],
+        "stretch": [
+          29,
+          22,
+          293,
+          468
+        ],
+        "peek": [
+          12,
+          22,
+          281,
+          468
+        ],
+        "yawn": [
+          47,
+          22,
+          276,
+          468
+        ],
+        "react": [
+          22,
+          22,
+          281,
+          468
+        ],
+        "live": [
+          22,
+          22,
+          281,
+          468
         ]
       }
     },
@@ -88,7 +158,12 @@
         "idle": "c-idle.gif",
         "walk": "c-walk.webp",
         "sleep": "c-sleep.gif",
-        "gaming": "c-gaming.webp"
+        "gaming": "c-gaming.webp",
+        "stretch": "c-stretch.gif",
+        "peek": "c-peek.gif",
+        "yawn": "c-yawn.gif",
+        "react": "c-react.gif",
+        "live": "c-live.gif"
       },
       "hitAreas": {
         "idle": [
@@ -114,6 +189,36 @@
           135,
           274,
           468
+        ],
+        "stretch": [
+          29,
+          23,
+          295,
+          468
+        ],
+        "peek": [
+          34,
+          23,
+          277,
+          468
+        ],
+        "yawn": [
+          47,
+          23,
+          258,
+          468
+        ],
+        "react": [
+          47,
+          11,
+          278,
+          468
+        ],
+        "live": [
+          47,
+          11,
+          278,
+          468
         ]
       }
     },
@@ -127,7 +232,12 @@
         "idle": "d-idle.gif",
         "walk": "d-walk.webp",
         "sleep": "d-sleep.gif",
-        "gaming": "d-gaming.webp"
+        "gaming": "d-gaming.webp",
+        "stretch": "d-stretch.gif",
+        "peek": "d-peek.gif",
+        "yawn": "d-yawn.gif",
+        "react": "d-react.gif",
+        "live": "d-live.gif"
       },
       "hitAreas": {
         "idle": [
@@ -152,6 +262,36 @@
           58,
           144,
           280,
+          468
+        ],
+        "stretch": [
+          25,
+          22,
+          294,
+          468
+        ],
+        "peek": [
+          47,
+          22,
+          274,
+          468
+        ],
+        "yawn": [
+          55,
+          22,
+          256,
+          468
+        ],
+        "react": [
+          40,
+          8,
+          287,
+          468
+        ],
+        "live": [
+          40,
+          8,
+          287,
           468
         ]
       }

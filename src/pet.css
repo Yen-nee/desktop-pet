@@ -27,11 +27,11 @@ body { display:flex; flex-direction:column; align-items:center; justify-content:
 
 .previous-frame { position:absolute; inset:auto; display:block; width:auto; max-width:100%; object-fit:contain; transform:scaleX(var(--direction,1)); pointer-events:none; }
 
-/* Short reactions use the standing sprite and work with every outfit. */
-#spriteWrap.stretch { animation:stretch 1.8s ease-in-out both; }
-#spriteWrap.peek { animation:peek 2.2s ease-in-out both; }
-#spriteWrap.yawn { animation:yawn 2.1s ease-in-out both; }
-#spriteWrap.live #spriteMotion { animation:celebrate 1.4s ease-in-out 3; }
+/* Fallback reactions for asset manifests without these GIFs. */
+#spriteWrap.stretch:not(.image-motion) { animation:stretch 1.8s ease-in-out both; }
+#spriteWrap.peek:not(.image-motion) { animation:peek 2.2s ease-in-out both; }
+#spriteWrap.yawn:not(.image-motion) { animation:yawn 2.1s ease-in-out both; }
+#spriteWrap.live:not(.image-motion) #spriteMotion { animation:celebrate 1.4s ease-in-out 3; }
 #liveEffect { display:none; position:absolute; inset:0; pointer-events:none; }
 .live #liveEffect, .live-active #liveEffect { display:block; }
 .live-active:not(.live) .live-spark { display:none; }
@@ -48,6 +48,6 @@ body:has(#spriteWrap.live) #bubble { bottom:calc(var(--pet-height,180px) + 24px)
 @keyframes live-pulse { 0%,100% { scale:1; } 50% { scale:1.12; } }
 @keyframes sparkle { 0%,100% { opacity:.3; scale:.7; } 50% { opacity:1; scale:1.1; translate:0 -4px; } }
 @media (prefers-reduced-motion: reduce) {
-  #spriteWrap.stretch, #spriteWrap.peek, #spriteWrap.yawn, #spriteWrap.live #spriteMotion,
+  #spriteWrap.stretch:not(.image-motion), #spriteWrap.peek:not(.image-motion), #spriteWrap.yawn:not(.image-motion), #spriteWrap.live:not(.image-motion) #spriteMotion,
   #spriteWrap.react, .live-badge, .live-spark { animation:none; }
 }

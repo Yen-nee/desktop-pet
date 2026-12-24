@@ -117,7 +117,8 @@ def sleep_cycle(pose, count=32):
 def update_manifest():
     file = ASSETS / 'pet.json'
     manifest = json.loads(file.read_text())
-    formats = {'idle': 'gif', 'walk': 'webp', 'sleep': 'gif', 'gaming': 'webp'}
+    formats = {'idle': 'gif', 'walk': 'webp', 'sleep': 'gif', 'gaming': 'webp',
+               'stretch': 'gif', 'peek': 'gif', 'yawn': 'gif', 'react': 'gif', 'live': 'gif'}
     for skin in manifest['skins']:
         if skin['id'] not in {'a', 'b', 'c', 'd'}:
             continue
@@ -138,7 +139,56 @@ def update_manifest():
     temporary.replace(file)
 
 
-def main(sleep_only=False):
+
+def build_interactions():
+    timings = {
+        'stretch': [120, 260, 850, 350, 220],
+        'peek': [150, 380, 1100, 350, 220],
+        'yawn': [120, 350, 1050, 360, 220],
+        'react': [80, 150, 260, 200, 160],
+        'live': [100, 220, 440, 400, 240],
+    }
+    for skin in 'abcd':
+        atlas = Image.open(ASSETS / f'{skin}-interactions-atlas.png').convert('RGBA')
+        standing = Image.open(ASSETS / f'{skin}-stand.png').convert('RGBA')
+        width, height = atlas.size
+        # Choose transparent gaps close to the grid boundaries, avoiding stray
+        # hair or shoes from neighboring rows in the cropped poses.
+        mask = atlas.getchannel('A').point(lambda alpha: 255 if alpha >= 128 else 0)
+        rows = [0]
+        for row in range(1, 4):
+            nominal = round(row * height / 4)
+            gaps = [y for y in range(nominal - 30, nominal + 31)
+                    if mask.crop((0, y, width, y + 1)).getbbox() is None]
+            if not gaps:
+                raise ValueError(f'No clear row gap in {skin} near {nominal}')
+            rows.append(min(gaps, key=lambda y: abs(y - nominal)))
+        rows.append(height)
+        poses = [[atlas.crop((round(column * width / 3), rows[row],
+                              round((column + 1) * width / 3), rows[row + 1]))
+                  for column in range(3)] for row in range(4)]
+        all_poses = [pose for row in poses for pose in row]
+        sizes = [alpha_bounds(pose) for pose in all_poses]
+        scale = min(448 / max(bottom - top for _, top, _, bottom in sizes),
+                    300 / max(right - left for left, _, right, _ in sizes),
+                    head_width(standing) / median(head_width(pose) for pose in poses[2]))
+        for state, row in [('stretch', 0), ('peek', 1), ('yawn', 2), ('react', 3), ('live', 3)]:
+            frames = [standing] + [position(pose, scale) for pose in poses[row]] + [standing]
+            if row == 3:
+                # The drawn airborne pose also rises slightly relative to the
+                # grounded feet, keeping every pixel inside the sprite canvas.
+                jump = Image.new('RGBA', SIZE)
+                height_above_top = alpha_bounds(frames[2])[1]
+                jump.alpha_composite(frames[2], (0, -max(0, min(12, height_above_top - 2))))
+                frames[2] = jump
+            encode(frames, ASSETS / f'{skin}-{state}.gif', timings[state], shared_palette(frames))
+
+
+def main(sleep_only=False, interactions_only=False):
+    if interactions_only:
+        build_interactions()
+        update_manifest()
+        return
     atlas = Image.open(ASSETS / 'motion-atlas.png').convert('RGBA')
     sleep_atlas = Image.open(ASSETS / 'sleep-atlas.png').convert('RGBA')
     gaming_atlas = None if sleep_only else Image.open(ASSETS / 'gaming-atlas.png').convert('RGBA')
@@ -175,10 +225,14 @@ def main(sleep_only=False):
         temporary = still.with_suffix('.png.tmp')
         idle[0].save(temporary, format='PNG')
         temporary.replace(still)
+    if not sleep_only:
+        build_interactions()
     update_manifest()
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--sleep-only', action='store_true', help='Regenerate only sleeping GIFs.')
-    main(parser.parse_args().sleep_only)
+    parser.add_argument('--interactions-only', action='store_true', help='Regenerate only the new interaction GIFs.')
+    args = parser.parse_args()
+    main(args.sleep_only, args.interactions_only)

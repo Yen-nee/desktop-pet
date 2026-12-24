@@ -19,7 +19,7 @@ npm start
 
 `assets/pet.json` 配置皮肤、台词及动作。四套皮肤各有透明循环 `idle.gif`（待机）、`walk.webp`（走路）、`sleep.gif`（睡觉）、`gaming.webp`（打游戏），文件名带皮肤前缀。行走时自动切换动作，转向时镜像播放，停下时恢复待机。电脑闲置后进入睡眠，活动中会偶尔坐下打游戏，也可从右键菜单直接触发四种动作。程序每 2.5 秒检查 JSON 和素材文件；保存后会重新加载，无需重启。
 
-`assets/motion-atlas.png`、`sleep-atlas.png` 和 `gaming-atlas.png` 为透明动作图集。`scripts/build-gifs.py` 使用 Pillow 重新编码十六个 GIF/WebP 动画、四张静态备用素材，并同步动作点击区域至素材配置。
+`assets/motion-atlas.png`、`sleep-atlas.png` 和 `gaming-atlas.png` 为透明动作图集。`scripts/build-gifs.py` 使用 Pillow 重新编码十六个基础 GIF/WebP 动画、二十个互动 GIF、四张静态备用素材，并同步动作点击区域至素材配置。
 
 ## 后续开发
 
@@ -38,6 +38,11 @@ npm start
 macOS 自动安装更新需要有效的 Apple 代码签名。本公开仓库的发布版无需个人 GitHub Token。
 
 原型采用 Electron（JavaScript）以便在现有 Mac 环境直接验证，并为 Windows 共用行为与动画代码。尚未进行 Windows 真机测试。
+
+## v0.3.2 逐帧互动素材
+
+- 四套服装新增伸懒腰、探头、打哈欠、开心跳跃与开播庆祝透明 GIF，每个动作由不同的手臂、表情和身体姿势组成。日常互动和时间感知会调用对应的动画，开播庆祝也会使用新素材。
+- 四张 `*-interactions-atlas.png` 保存原始透明动作图集；可使用 `python3 scripts/build-gifs.py --interactions-only` 重新编码 GIF 并更新点击区域。
 
 ## v0.3.1 修正
 
