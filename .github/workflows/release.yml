@@ -1,84 +1,130 @@
-name: Build desktop release
+name: Release Windows desktop pet
 on:
   push:
-    tags: ['v*']
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      tag:
-        description: Existing release tag (for example v0.2.1)
-        required: true
-        type: string
-env:
-  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+
 concurrency:
-  group: release-${{ inputs.tag || github.ref_name }}
+  group: windows-release-main
   cancel-in-progress: false
+
 permissions:
   contents: write
+
 jobs:
-  prepare:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Create draft release
-        run: |
-          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
-          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "$RELEASE_TAG" --notes "免费非官方葛葉同人桌宠。详情及使用说明请见发布仓库 README。"
-          test "$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-  build:
-    needs: prepare
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            args: --win --x64
-            signing_link: WIN_CSC_LINK
-            signing_password: WIN_CSC_KEY_PASSWORD
-          - os: macos-15
-            args: --mac --universal
-            signing_link: MAC_CSC_LINK
-            signing_password: MAC_CSC_KEY_PASSWORD
-    runs-on: ${{ matrix.os }}
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: refs/tags/${{ env.RELEASE_TAG }}
+          ref: main
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci
-      - run: npm run check
-      - name: Verify release version
-        shell: bash
-        run: node -e 'if (process.env.RELEASE_TAG !== "v" + require("./package.json").version) process.exit(1)'
-      - name: Package and upload release
-        shell: bash
+      - name: Determine release version
+        id: version
+        run: |
+          set -euo pipefail
+          version=$(node -p 'require("./package.json").version')
+          tag="v$version"
+          # A previous run may have pushed its release commit before uploading.
+          if [ "$(git log -1 --format=%s)" = "chore(release): $tag" ] &&
+             [ "$(git rev-parse -q --verify "refs/tags/$tag^{commit}")" = "$(git rev-parse HEAD)" ]; then
+            state=$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || true)
+            if [ "$state" = false ]; then
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              echo "$tag is already published."
+              exit 0
+            fi
+            echo "resume=true" >> "$GITHUB_OUTPUT"
+          else
+            # Use the greatest stable version from package.json and existing tags.
+            version=$(node -e '
+              const tags = require("node:child_process").execFileSync("git", ["tag", "--list"], { encoding: "utf8" });
+              const versions = [require("./package.json").version, ...tags.split(/\r?\n/).filter(tag => /^v\d+\.\d+\.\d+$/.test(tag)).map(tag => tag.slice(1))];
+              const latest = versions.map(version => version.split(".").map(Number)).sort((a, b) => b[0] - a[0] || b[1] - a[1] || b[2] - a[2])[0];
+              latest[2]++;
+              console.log(latest.join("."));
+            ')
+            npm version "$version" --no-git-tag-version --ignore-scripts
+            tag="v$version"
+            echo "resume=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+      - if: steps.version.outputs.skip == 'false'
+        run: npm ci
+      - if: steps.version.outputs.skip == 'false'
+        run: npm run check
+      - name: Build Windows x64 installer
+        if: steps.version.outputs.skip == 'false'
         run: |
           if [ -z "$CSC_LINK" ]; then
             unset CSC_LINK CSC_KEY_PASSWORD
             export CSC_IDENTITY_AUTO_DISCOVERY=false
           fi
-          npx electron-builder ${{ matrix.args }} --publish always
+          npm run dist -- --win --x64
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CSC_LINK: ${{ secrets[matrix.signing_link] }}
-          CSC_KEY_PASSWORD: ${{ secrets[matrix.signing_password] }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-  publish:
-    needs: build
-    runs-on: ubuntu-latest
-    steps:
-      - name: Publish release with update manifests
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+      - name: Verify update assets
+        if: steps.version.outputs.skip == 'false'
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          assets=$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
-          for pattern in '\.exe$' '\.dmg$' '\.zip$' '^latest\.yml$' '^latest-mac\.yml$'; do
-            grep -Eq "$pattern" <<< "$assets"
-          done
-          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false
+          node -e '
+            const assert = require("node:assert/strict");
+            const fs = require("node:fs");
+            const crypto = require("node:crypto");
+            const version = process.env.RELEASE_VERSION;
+            const installer = `Kuzuha-Desktop-Pet-Setup-${version}.exe`;
+            const manifest = require("js-yaml").load(fs.readFileSync("dist/latest.yml", "utf8"));
+            const data = fs.readFileSync(`dist/${installer}`);
+            const sha512 = crypto.createHash("sha512").update(data).digest("base64");
+            assert.equal(manifest.version, version);
+            assert.equal(manifest.path, installer);
+            assert.equal(manifest.sha512, sha512);
+            assert.equal(manifest.files[0].url, installer);
+            assert.equal(manifest.files[0].size, data.length);
+            assert.equal(manifest.files[0].sha512, sha512);
+            assert.ok(fs.statSync(`dist/${installer}.blockmap`).size > 0);
+          '
+      - name: Commit and tag successful build
+        if: steps.version.outputs.skip == 'false' && steps.version.outputs.resume == 'false'
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add package.json package-lock.json
+          git commit -m "chore(release): $RELEASE_TAG"
+          git tag "$RELEASE_TAG"
+          # Atomically write the version and tag. A concurrent source push wins safely.
+          git push --atomic origin HEAD:refs/heads/main "refs/tags/$RELEASE_TAG"
+      - name: Publish GitHub Release
+        if: steps.version.outputs.skip == 'false'
+        env:
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          RELEASE_VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          installer="Kuzuha-Desktop-Pet-Setup-$RELEASE_VERSION.exe"
+          gh release view "$RELEASE_TAG" >/dev/null 2>&1 ||
+            gh release create "$RELEASE_TAG" --verify-tag --draft --title "Kuzuha Desktop Pet $RELEASE_TAG" --generate-notes
+          test "$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)" = true
+          gh release upload "$RELEASE_TAG" "dist/$installer" "dist/$installer.blockmap" dist/latest.yml --clobber
+          assets=$(gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name')
+          for asset in "$installer" "$installer.blockmap" latest.yml; do
+            grep -Fxq "$asset" <<< "$assets"
+          done
+          gh release edit "$RELEASE_TAG" --draft=false --latest

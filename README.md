@@ -31,7 +31,7 @@ npm start
 
 在线更新从 [GitHub Releases](https://github.com/Yen-nee/desktop-pet/releases) 读取正式版本。安装发布版后，每隔 30 天自动检查一次，有新版本时自动下载并提醒。托盘菜单可以查看当前版本、立即检查更新或选择「安装更新并重启」。
 
-发布时先更新 `package.json` 和 `package-lock.json` 中的版本号，提交后推送匹配的 `v` 开头版本标签。GitHub Actions 构建 Windows 安装包和 macOS 安装包，并在构建全部成功后发布安装包及更新清单。
+将代码推送到 `main` 分支即可自动发布 Windows 版本。GitHub Actions 会递增补丁版本号、构建并校验安装包，随后提交版本号、创建对应标签及发布更新清单。
 
 macOS 自动安装更新需要有效的 Apple 代码签名。本公开仓库的发布版无需个人 GitHub Token。
 
@@ -48,7 +48,7 @@ macOS 自动安装更新需要有效的 Apple 代码签名。本公开仓库的�
 
 [公开发布页 · Releases](https://github.com/Yen-nee/desktop-pet/releases/latest)。朋友下载并安装发布版即可检查更新，无需 GitHub 账号或 Token。Windows 使用 `.exe` 安装程序，macOS 使用 `.dmg` 安装程序。
 
-GitHub Actions 在推送 `v0.2.0` 等对应 `package.json` 版本的标签时，构建 Windows x64 NSIS 安装程序和 macOS Universal DMG/ZIP，并在全部构建成功后发布安装程序与更新元数据。后续升级时修改 `package.json` 及 `package-lock.json` 中的版本，提交并推送对应的新标签。下载安装首个发布版后才能接收后续在线更新。
+每次向 `main` 推送代码时，GitHub Actions 会根据现有版本和标签自动递增补丁版本（例如 `v0.2.1` → `v0.2.2`），构建 Windows x64 NSIS 安装程序，并发布 `.exe`、`.blockmap` 和 `latest.yml`。版本号会自动写回 `package.json` 和 `package-lock.json`，本地继续开发前请先执行 `git pull --rebase`。快速连续推送会合并为最新代码的发布；失败的发布可以在 Actions 页面重新运行。macOS 安装包可在 Mac 上使用 `npm run dist -- --mac --universal` 单独构建。下载安装首个发布版后才能接收后续在线更新。
 
 macOS 自动更新需要有效的 Apple Developer ID Application 签名及公证。在 GitHub Actions Secrets 中设置 `MAC_CSC_LINK`、`MAC_CSC_KEY_PASSWORD`、`APPLE_ID`、`APPLE_APP_SPECIFIC_PASSWORD` 和 `APPLE_TEAM_ID`。Windows 签名可配置 `WIN_CSC_LINK` 和 `WIN_CSC_KEY_PASSWORD`。本地已有 GitHub 仓库地址时可执行 `npm run dist` 构建安装包。开发版菜单会提示在线更新需要安装发布版。
 
